@@ -19,7 +19,7 @@
 //******************************** Defines **********************************//
 //---------------------------------------------------------------------------//
 //******************************** Macros ***********************************//
-#define BOOT_DEBUG
+// #define BOOT_DEBUG
 #ifdef  BOOT_DEBUG
 #define LOG_DEBUG(x,...)  log_d(x, ##__VA_ARGS__)
 #define LOG_ERROR(x,...)  log_e(x, ##__VA_ARGS__)
@@ -30,7 +30,7 @@
 //******************************** Macros ***********************************//
 //---------------------------------------------------------------------------//
 //******************************** Variables ********************************//
-uint32_t JumpAddress;
+// uint32_t JumpAddress;
 //******************************** Variables ********************************//
 //---------------------------------------------------------------------------//
 //******************************** Functions ********************************//
@@ -41,11 +41,12 @@ void JumpToAddress(void)
     pf JumpToApplication;
 
     /** 此操作是检查栈顶地址是否在sram中 */
-    if ((*(__IO uint32_t *)ApplicationAddress) >= 0x20000000UL && (*(__IO uint32_t *)ApplicationAddress) <= 0x20038000UL)
+    if ((*(__IO uint32_t *)ApplicationAddress) >= 0x20000000UL
+        && (*(__IO uint32_t *)ApplicationAddress) <= 0x2001ffffUL)
     {
         __disable_irq(); //* 禁用中断
 
-        SCB->VTOR = ApplicationAddress;
+        SCB->VTOR = ApplicationAddress; //* 重设中断向量表基地址
         HAL_DeInit();
 
         /** 程序开始地址（复位地址） */
@@ -54,7 +55,7 @@ void JumpToAddress(void)
         __set_MSP(*(__IO uint32_t *)(ApplicationAddress)); //* 设置MSP指针
 
         JumpToApplication = (pf)JumpAddress; //* 获取跳转地址
-        JumpToApplication();                 //*这一步就是直接设置PC指针
+        JumpToApplication();                 //* 这一步就是直接设置PC指针为Reset
     }
 
 }

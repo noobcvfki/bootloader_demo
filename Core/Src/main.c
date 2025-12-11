@@ -28,7 +28,12 @@
 
 /* Private typedef -----------------------------------------------------------*/
 /* USER CODE BEGIN PTD */
-
+#ifdef  LOG_TAG
+#undef  LOG_TAG
+#define LOG_TAG       "main"
+#else // else of LOG_TAG
+#define LOG_TAG       "main"
+#endif // end of LOG_TAG
 /* USER CODE END PTD */
 
 /* Private define ------------------------------------------------------------*/
@@ -38,7 +43,16 @@
 
 /* Private macro -------------------------------------------------------------*/
 /* USER CODE BEGIN PM */
-
+// #define MAIN_DEBUG
+#ifdef  MAIN_DEBUG
+#define LOG_DEBUG(x,...)  log_d(x, ##__VA_ARGS__)
+#define LOG_ERROR(x,...)  log_e(x, ##__VA_ARGS__)
+#define LOG_INFO(x,...)   log_i(x, ##__VA_ARGS__)
+#else
+#define LOG_DEBUG(x,...)   ((void)0)
+#define LOG_ERROR(x,...)   ((void)0)
+#define LOG_INFO(x,...)    ((void)0)
+#endif
 /* USER CODE END PM */
 
 /* Private variables ---------------------------------------------------------*/
@@ -88,7 +102,7 @@ int main(void)
   /* Initialize all configured peripherals */
   MX_GPIO_Init();
   /* USER CODE BEGIN 2 */
-  JumpToAddress();
+  JumpToAddress(); //* 跳转至应用程序
   /* USER CODE END 2 */
 
   /* Infinite loop */

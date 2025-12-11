@@ -68,3 +68,9 @@ target_link_libraries(${CMAKE_PROJECT_NAME}
 
     # Add user defined libraries
 )
+
+# 生成HEX文件
+add_custom_command(TARGET Bootloader POST_BUILD
+        COMMAND ${CMAKE_OBJCOPY} -O ihex Bootloader.elf Bootloader.hex
+        COMMENT "Generating HEX file"
+)

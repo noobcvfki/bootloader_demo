@@ -37,6 +37,11 @@ add_executable(${CMAKE_PROJECT_NAME})
 # Add STM32CubeMX generated sources
 add_subdirectory(cmake/stm32cubemx)
 
+# ------------------------------
+# 新增：引入 UserLib 模块
+# ------------------------------
+add_subdirectory(UserLib)
+
 # Link directories setup
 target_link_directories(${CMAKE_PROJECT_NAME} PRIVATE
     # Add user defined library search paths
@@ -67,6 +72,10 @@ target_link_libraries(${CMAKE_PROJECT_NAME}
     stm32cubemx
 
     # Add user defined libraries
+        # ------------------------------
+        # 新增：链接 user_lib 库
+        # ------------------------------
+        user_lib
 )
 
 # 生成HEX文件

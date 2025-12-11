@@ -42,7 +42,7 @@ void JumpToAddress(void)
 
     /** 此操作是检查栈顶地址是否在sram中 */
     if ((*(__IO uint32_t *)ApplicationAddress) >= 0x20000000UL
-        && (*(__IO uint32_t *)ApplicationAddress) <= 0x2001ffffUL)
+        && (*(__IO uint32_t *)ApplicationAddress) <= 0x20020000UL)
     {
         __disable_irq(); //* 禁用中断
 

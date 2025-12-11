@@ -29,10 +29,11 @@
 #ifndef _SFUD_CFG_H_
 #define _SFUD_CFG_H_
 
-#define SFUD_DEBUG_MODE
-
+//* 是否开启调试模式
+// #define SFUD_DEBUG_MODE
+//* 是否使用SFDP协议解析
 #define SFUD_USING_SFDP
-
+//* 是否开启写入时自动擦除
 #define SFUD_USING_FLASH_INFO_TABLE
 
 enum {
@@ -44,6 +45,7 @@ enum {
     [SFUD_XXXX_DEVICE_INDEX] = {.name = "XXXX", .spi.name = "SPIX"},           \
 }
 
-#define SFUD_USING_QSPI
+//* 是否使用QSPI协议
+// #define SFUD_USING_QSPI
 
 #endif /* _SFUD_CFG_H_ */

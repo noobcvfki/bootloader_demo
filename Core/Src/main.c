@@ -106,14 +106,12 @@ int main(void)
   MX_GPIO_Init();
   MX_USART1_UART_Init();
   /* USER CODE BEGIN 2 */
-  uint32_t size = Ymodem_Receive(au8_test);
+  uint32_t size;
+  size = Ymodem_Receive(au8_test);
   // JumpToAddress(); //* 跳转至应用程序
 
-  // printf("fuck you, size of [%lu]\r", size);
 
-  // uint8_t fuck_string[] = {"fuck you, size\n\r"};
   HAL_Delay(500);
-  // HAL_UART_Transmit(&huart1, fuck_string, sizeof(fuck_string), 0xFFFF);
   printf("fuck you, size of [%lu]\n\r", size);
 
   /* USER CODE END 2 */

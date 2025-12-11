@@ -23,7 +23,10 @@
 
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
+#include <stdio.h>
+
 #include "Boot_Manager.h"
+#include "ymodem.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -69,7 +72,7 @@ void SystemClock_Config(void);
 
 /* Private user code ---------------------------------------------------------*/
 /* USER CODE BEGIN 0 */
-
+uint8_t au8_test[1024];
 /* USER CODE END 0 */
 
 /**
@@ -103,7 +106,16 @@ int main(void)
   MX_GPIO_Init();
   MX_USART1_UART_Init();
   /* USER CODE BEGIN 2 */
-  JumpToAddress(); //* 跳转至应用程序
+  uint32_t size = Ymodem_Receive(au8_test);
+  // JumpToAddress(); //* 跳转至应用程序
+
+  // printf("fuck you, size of [%lu]\r", size);
+
+  // uint8_t fuck_string[] = {"fuck you, size\n\r"};
+  HAL_Delay(500);
+  // HAL_UART_Transmit(&huart1, fuck_string, sizeof(fuck_string), 0xFFFF);
+  printf("fuck you, size of [%lu]\n\r", size);
+
   /* USER CODE END 2 */
 
   /* Infinite loop */
@@ -113,6 +125,9 @@ int main(void)
     /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */
+    HAL_GPIO_TogglePin(LED_GPIO_Port, LED_Pin);
+    HAL_Delay(500);
+
   }
   /* USER CODE END 3 */
 }

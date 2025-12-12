@@ -30,7 +30,7 @@
 #define _SFUD_CFG_H_
 
 //* 是否开启调试模式
-// #define SFUD_DEBUG_MODE
+#define SFUD_DEBUG_MODE
 //* 是否使用SFDP协议解析
 #define SFUD_USING_SFDP
 //* 是否开启写入时自动擦除

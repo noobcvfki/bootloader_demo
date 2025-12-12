@@ -86,22 +86,22 @@ extern void sfud_log_info(const char *format, ...);
  * @return result
  */
 sfud_err sfud_device_init(sfud_flash *flash) {
-    // sfud_err result = SFUD_SUCCESS;
-    //
-    // /* hardware initialize */
-    // result = hardware_init(flash);
-    // if (result == SFUD_SUCCESS) {
-    //     result = software_init(flash);
-    // }
-    // if (result == SFUD_SUCCESS) {
-    //     flash->init_ok = true;
-    //     SFUD_INFO("%s flash device is initialize success.", flash->name);
-    // } else {
-    //     flash->init_ok = false;
-    //     SFUD_INFO("Error: %s flash device is initialize fail.", flash->name);
-    // }
-    //
-    // return result;
+    sfud_err result = SFUD_SUCCESS;
+
+    /* hardware initialize */
+    result = hardware_init(flash);
+    if (result == SFUD_SUCCESS) {
+        result = software_init(flash);
+    }
+    if (result == SFUD_SUCCESS) {
+        flash->init_ok = true;
+        SFUD_INFO("%s flash device is initialize success.", flash->name);
+    } else {
+        flash->init_ok = false;
+        SFUD_INFO("Error: %s flash device is initialize fail.", flash->name);
+    }
+
+    return result;
 
 
     // sfud_err result = SFUD_SUCCESS;

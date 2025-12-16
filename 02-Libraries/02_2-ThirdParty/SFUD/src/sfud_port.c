@@ -28,8 +28,12 @@
 //******************************** Includes *********************************//
 #include <sfud.h>
 #include <stdarg.h>
-
-#include "stm32f4xx_hal.h"
+// 替换HAL为LL库核心头文件（STM32F4xx LL库）
+// #include "stm32f4xx_ll_spi.h"
+#include "stm32f4xx_ll_gpio.h"
+#include "stm32f4xx_ll_rcc.h"
+#include "stm32f4xx_ll_utils.h"  // SysTick延时相关
+#include "stm32f4xx_hal.h"        // 仅保留必要的HAL头文件（若bootloader无需求可删除
 //******************************** Includes *********************************//
 //---------------------------------------------------------------------------//
 //---------------------------------------------------------------------------//
@@ -57,6 +61,13 @@ static char log_buf[256];
 __STATIC_INLINE void delay_us_myown(void)
 {
 
+}
+
+__STATIC_INLINE void spi1_ll_init(void)
+{
+    // 1. 使能时钟：SPI1、GPIOB(SPI引脚和CS引脚)
+    __HAL_RCC_GPIOB_CLK_ENABLE();
+    // LL_RCC_SPI1_CLK_ENABLE();
 }
 
 /**

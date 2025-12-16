@@ -105,7 +105,7 @@ __STATIC_INLINE void spi1_ll_init(void)
     LL_SPI_SetMode(SPI1, LL_SPI_MODE_MASTER);               // 主模式
     LL_SPI_SetDataWidth(SPI1, LL_SPI_DATAWIDTH_8BIT);       // 8位数据
     LL_SPI_SetClockPolarity(SPI1, LL_SPI_POLARITY_LOW);     // CPOL=0
-    LL_SPI_SetClockPhase(SPI1, LL_SPI_PHASE_1EDGE);         // CPHA=1（原HAL配置）
+    LL_SPI_SetClockPhase(SPI1, LL_SPI_PHASE_1EDGE);         // CPHA=0
     LL_SPI_SetNSSMode(SPI1, LL_SPI_NSS_SOFT);               // 软件NSS
     LL_SPI_SetBaudRatePrescaler(SPI1, LL_SPI_BAUDRATEPRESCALER_DIV4);  // 预分频2 → 42MHz
     SPI1->CR1 &= ~SPI_CR1_LSBFIRST;

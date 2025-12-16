@@ -28,19 +28,29 @@
 //******************************** Includes *********************************//
 #include <sfud.h>
 #include <stdarg.h>
-// 替换HAL为LL库核心头文件（STM32F4xx LL库）
-// #include "stm32f4xx_ll_spi.h"
+// 必需的LL库头文件（补充ll_bus.h，修复时钟/总线函数问题）
+#include "stm32f4xx_ll_spi.h"
 #include "stm32f4xx_ll_gpio.h"
 #include "stm32f4xx_ll_rcc.h"
-#include "stm32f4xx_ll_utils.h"  // SysTick延时相关
-#include "stm32f4xx_hal.h"        // 仅保留必要的HAL头文件（若bootloader无需求可删除
+#include "stm32f4xx_ll_bus.h"  // 关键：包含AHB1/APB2时钟使能宏和函数
+#include "stm32f4xx_ll_utils.h"
 //******************************** Includes *********************************//
 //---------------------------------------------------------------------------//
 //---------------------------------------------------------------------------//
 //******************************** Defines **********************************//
+// 系统时钟频率
+#define SYS_CLOCK_FREQ    168000000U
+// SPI1 CS引脚定义（GPIOB PIN0）
+#define SPI1_CS_PORT      GPIOB
+#define SPI1_CS_PIN       LL_GPIO_PIN_0
+// SysTick时钟 = HCLK/8 = 168MHz/8 = 21MHz
+#define SYSTICK_CLOCK     (SYS_CLOCK_FREQ / 8U)
 //******************************** Defines **********************************//
 //---------------------------------------------------------------------------//
 //******************************** Macros ***********************************//
+// CS引脚快速控制
+#define SPI1_CS_LOW()     LL_GPIO_ResetOutputPin(SPI1_CS_PORT, SPI1_CS_PIN)
+#define SPI1_CS_HIGH()    LL_GPIO_SetOutputPin(SPI1_CS_PORT, SPI1_CS_PIN)
 //******************************** Macros ***********************************//
 //---------------------------------------------------------------------------//
 //******************************** Typedefs *********************************//
@@ -50,6 +60,7 @@
 void sfud_log_debug(const char *file, const long line, const char *format, ...);
 void sfud_log_info(const char *format, ...);
 __STATIC_INLINE void delay_us_myown(void);
+__STATIC_INLINE void spi1_ll_init(void);
 //******************************** 函数声明   *********************************//
 //---------------------------------------------------------------------------//
 //******************************** Variables ********************************//
@@ -60,15 +71,48 @@ static char log_buf[256];
 
 __STATIC_INLINE void delay_us_myown(void)
 {
-
+    const uint32_t ticks = SYSTICK_CLOCK / 1000000U;
+    uint32_t start = SysTick->VAL;
+    while ((start - SysTick->VAL) % SysTick->LOAD < ticks);
 }
 
 __STATIC_INLINE void spi1_ll_init(void)
 {
-    // 1. 使能时钟：SPI1、GPIOB(SPI引脚和CS引脚)
-    __HAL_RCC_GPIOB_CLK_ENABLE();
-    // LL_RCC_SPI1_CLK_ENABLE();
+    // 1. 使能时钟：SPI1、GPIOB（SPI引脚+CS引脚）
+    LL_AHB1_GRP1_EnableClock(LL_AHB1_GRP1_PERIPH_GPIOB);
+    LL_APB2_GRP1_EnableClock(LL_APB2_GRP1_PERIPH_SPI1);
+
+    // 2. 配置SPI1引脚：PB3(SCK)、PB4(MISO)、PB5(MOSI) → AF5
+    LL_GPIO_SetPinMode(GPIOB, LL_GPIO_PIN_3, LL_GPIO_MODE_ALTERNATE);
+    LL_GPIO_SetPinMode(GPIOB, LL_GPIO_PIN_4, LL_GPIO_MODE_ALTERNATE);
+    LL_GPIO_SetPinMode(GPIOB, LL_GPIO_PIN_5, LL_GPIO_MODE_ALTERNATE);
+    LL_GPIO_SetAFPin_0_7(GPIOB, LL_GPIO_PIN_3, LL_GPIO_AF_5);
+    LL_GPIO_SetAFPin_0_7(GPIOB, LL_GPIO_PIN_4, LL_GPIO_AF_5);
+    LL_GPIO_SetAFPin_0_7(GPIOB, LL_GPIO_PIN_5, LL_GPIO_AF_5);
+    // 高速、无上下拉（匹配原HAL配置）
+    LL_GPIO_SetPinSpeed(GPIOB, LL_GPIO_PIN_3|LL_GPIO_PIN_4|LL_GPIO_PIN_5, LL_GPIO_SPEED_FREQ_VERY_HIGH);
+    LL_GPIO_SetPinPull(GPIOB, LL_GPIO_PIN_3|LL_GPIO_PIN_4|LL_GPIO_PIN_5, LL_GPIO_PULL_NO);
+
+    // 3. 配置CS引脚：PB0（推挽输出、上拉、高速）
+    LL_GPIO_SetPinMode(SPI1_CS_PORT, SPI1_CS_PIN, LL_GPIO_MODE_OUTPUT);
+    LL_GPIO_SetPinOutputType(SPI1_CS_PORT, SPI1_CS_PIN, LL_GPIO_OUTPUT_PUSHPULL);
+    LL_GPIO_SetPinPull(SPI1_CS_PORT, SPI1_CS_PIN, LL_GPIO_PULL_UP);
+    LL_GPIO_SetPinSpeed(SPI1_CS_PORT, SPI1_CS_PIN, LL_GPIO_SPEED_FREQ_VERY_HIGH);
+    SPI1_CS_HIGH();  // 初始状态：取消选中Flash
+
+    // 4. 配置SPI1（严格匹配原HAL参数）
+    LL_SPI_Disable(SPI1);  // 配置前先禁用SPI
+    LL_SPI_SetTransferDirection(SPI1, LL_SPI_FULL_DUPLEX);  // 2线全双工
+    LL_SPI_SetMode(SPI1, LL_SPI_MODE_MASTER);               // 主模式
+    LL_SPI_SetDataWidth(SPI1, LL_SPI_DATAWIDTH_8BIT);       // 8位数据
+    LL_SPI_SetClockPolarity(SPI1, LL_SPI_POLARITY_LOW);     // CPOL=0
+    LL_SPI_SetClockPhase(SPI1, LL_SPI_PHASE_1EDGE);         // CPHA=1（原HAL配置）
+    LL_SPI_SetNSSMode(SPI1, LL_SPI_NSS_SOFT);               // 软件NSS
+    LL_SPI_SetBaudRatePrescaler(SPI1, LL_SPI_BAUDRATEPRESCALER_DIV2);  // 预分频2 → 84MHz
+    SPI1->CR1 |= SPI_CR1_LSBFIRST;  // MSB先行（等效于原需求）
+    LL_SPI_Enable(SPI1);  // 配置完成后启用SPI
 }
+
 
 /**
  * SPI write data then read data
@@ -77,6 +121,28 @@ static sfud_err spi_write_read(const sfud_spi *spi, const uint8_t *write_buf, si
         size_t read_size) {
     sfud_err result = SFUD_SUCCESS;
 
+    SPI1_CS_LOW();
+
+    if (write_size > 0 && write_buf != NULL) {
+        for (size_t i = 0; i < write_size; i++) {
+            while (!LL_SPI_IsActiveFlag_TXE(SPI1));
+            LL_SPI_TransmitData8(SPI1, write_buf[i]);
+            while (!LL_SPI_IsActiveFlag_RXNE(SPI1));
+            LL_SPI_ReceiveData8(SPI1);
+        }
+    }
+
+    if (read_size > 0 && read_buf != NULL) {
+        for (size_t i = 0; i < read_size; i++) {
+            while (!LL_SPI_IsActiveFlag_TXE(SPI1));
+            LL_SPI_TransmitData8(SPI1, 0xFF);
+            while (!LL_SPI_IsActiveFlag_RXNE(SPI1));
+            read_buf[i] = LL_SPI_ReceiveData8(SPI1);
+        }
+    }
+
+    while (LL_SPI_IsActiveFlag_BSY(SPI1));
+    SPI1_CS_HIGH();
 
     return result;
 }
@@ -99,20 +165,15 @@ static sfud_err qspi_read(const struct __sfud_spi *spi, uint32_t addr, sfud_qspi
 
 sfud_err sfud_spi_port_init(sfud_flash *flash) {
     sfud_err result = SFUD_SUCCESS;
-    sfud_spi *spi = &flash->spi;
 
+    spi1_ll_init();
+    flash->spi.wr = spi_write_read;
 
-    // 3. 配置SPI读写函数（通用赋值）
-    spi->wr = spi_write_read;
-
-    // 4. 配置重试参数（按SFUD README要求，必选）
     flash->retry.delay = delay_us_myown;
-    /* adout 60 seconds timeout */
     flash->retry.times = 60 * 10000;
 
-    // 5. 配置SPI锁（可选：RTOS场景可实现，裸机设为NULL）
-    spi->lock = NULL;
-    spi->unlock =  NULL;
+    flash->spi.lock = NULL;
+    flash->spi.unlock = NULL;
 
     return result;
 }

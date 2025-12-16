@@ -57,8 +57,7 @@
 //******************************** Typedefs *********************************//
 //---------------------------------------------------------------------------//
 //******************************** 函数声明   *********************************//
-void sfud_log_debug(const char *file, const long line, const char *format, ...);
-void sfud_log_info(const char *format, ...);
+
 __STATIC_INLINE void delay_us_myown(void);
 __STATIC_INLINE void spi1_ll_init(void);
 //******************************** 函数声明   *********************************//
@@ -93,10 +92,10 @@ __STATIC_INLINE void spi1_ll_init(void)
     LL_GPIO_SetPinSpeed(GPIOB, LL_GPIO_PIN_3|LL_GPIO_PIN_4|LL_GPIO_PIN_5, LL_GPIO_SPEED_FREQ_VERY_HIGH);
     LL_GPIO_SetPinPull(GPIOB, LL_GPIO_PIN_3|LL_GPIO_PIN_4|LL_GPIO_PIN_5, LL_GPIO_PULL_NO);
 
-    // 3. 配置CS引脚：PB0（推挽输出、上拉、高速）
+    // 3. 配置CS引脚：PB0（推挽输出、无上下拉、高速）
     LL_GPIO_SetPinMode(SPI1_CS_PORT, SPI1_CS_PIN, LL_GPIO_MODE_OUTPUT);
     LL_GPIO_SetPinOutputType(SPI1_CS_PORT, SPI1_CS_PIN, LL_GPIO_OUTPUT_PUSHPULL);
-    LL_GPIO_SetPinPull(SPI1_CS_PORT, SPI1_CS_PIN, LL_GPIO_PULL_UP);
+    LL_GPIO_SetPinPull(SPI1_CS_PORT, SPI1_CS_PIN, LL_GPIO_PULL_NO);
     LL_GPIO_SetPinSpeed(SPI1_CS_PORT, SPI1_CS_PIN, LL_GPIO_SPEED_FREQ_VERY_HIGH);
     SPI1_CS_HIGH();  // 初始状态：取消选中Flash
 
@@ -108,8 +107,8 @@ __STATIC_INLINE void spi1_ll_init(void)
     LL_SPI_SetClockPolarity(SPI1, LL_SPI_POLARITY_LOW);     // CPOL=0
     LL_SPI_SetClockPhase(SPI1, LL_SPI_PHASE_1EDGE);         // CPHA=1（原HAL配置）
     LL_SPI_SetNSSMode(SPI1, LL_SPI_NSS_SOFT);               // 软件NSS
-    LL_SPI_SetBaudRatePrescaler(SPI1, LL_SPI_BAUDRATEPRESCALER_DIV2);  // 预分频2 → 84MHz
-    SPI1->CR1 |= SPI_CR1_LSBFIRST;  // MSB先行（等效于原需求）
+    LL_SPI_SetBaudRatePrescaler(SPI1, LL_SPI_BAUDRATEPRESCALER_DIV4);  // 预分频2 → 42MHz
+    SPI1->CR1 &= ~SPI_CR1_LSBFIRST;
     LL_SPI_Enable(SPI1);  // 配置完成后启用SPI
 }
 

@@ -59,12 +59,14 @@ target_link_directories(${CMAKE_PROJECT_NAME} PRIVATE
 target_sources(${CMAKE_PROJECT_NAME} PRIVATE
     # Add user sources here
         ./task/BootManager/src/Boot_Manager.c
+        ./task/flash_demo/W25Q16.c
 )
 
 # Add include paths
 target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE
     # Add user defined include paths
         ./task/BootManager/inc
+        ./task/flash_demo
 )
 
 # Add project symbols (macros)

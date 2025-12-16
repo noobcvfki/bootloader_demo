@@ -26,6 +26,8 @@
 #include <stdio.h>
 
 #include "Boot_Manager.h"
+#include "sfud.h"
+#include "W25Q16.h"
 #include "ymodem.h"
 /* USER CODE END Includes */
 
@@ -106,6 +108,8 @@ int main(void)
   MX_GPIO_Init();
   MX_USART1_UART_Init();
   /* USER CODE BEGIN 2 */
+  // W25Q16_demo();
+  sfud_init();
   uint32_t size;
   size = Ymodem_Receive(au8_test);
   // JumpToAddress(); //* 跳转至应用程序

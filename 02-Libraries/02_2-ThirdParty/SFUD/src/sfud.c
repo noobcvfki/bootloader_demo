@@ -29,6 +29,8 @@
 #include "sfud.h"
 #include <string.h>
 
+// #include "cmsis_os2.h"
+
 /* send dummy data for read data */
 #define DUMMY_DATA                               0xFF
 
@@ -36,9 +38,22 @@
 #error "Please configure the flash device information table in (in sfud_cfg.h)."
 #endif
 
-/* user configured flash device information table */
+/**
+ * 【用户配置的闪存设备信息表】
+ * 说明：
+ * 1. 该数组存储了用户在SFUD_FLASH_DEVICE_TABLE宏中配置的所有闪存设备硬件信息（如设备名、SPI总线名等）
+ * 2. static修饰：限定该数组的作用域仅在当前文件内，避免外部文件误访问
+ * 3. 数组内容由SFUD_FLASH_DEVICE_TABLE宏赋值（用户在cfg.h中配置的设备表）
+ */
 static sfud_flash flash_table[] = SFUD_FLASH_DEVICE_TABLE;
-/* supported manufacturer information table */
+
+/**
+ * 【SFUD库支持的闪存制造商信息表】
+ * 说明：
+ * 1. 该数组存储了库内置的闪存制造商信息（如制造商ID、制造商名称，如Winbond(0xEF)、GigaDevice(0xC8)等）
+ * 2. static修饰：作用域仅在当前文件内；const修饰：该表为只读数据，不可修改（存储在只读内存区，节省RAM）
+ * 3. 数组内容由SFUD_MF_TABLE宏赋值（库内置的制造商参数表）
+ */
 static const sfud_mf mf_table[] = SFUD_MF_TABLE;
 
 #ifdef SFUD_USING_FLASH_INFO_TABLE
@@ -79,77 +94,78 @@ extern void sfud_log_debug(const char *file, const long line, const char *format
 extern void sfud_log_info(const char *format, ...);
 
 /**
- * SFUD initialize by flash device
+ * 单个闪存设备的初始化函数（SFUD库的设备级初始化入口）
+ * 功能：对指定的闪存设备依次执行硬件层初始化和软件层初始化，完成设备的全部初始化流程
  *
- * @param flash flash device
- *
- * @return result
+ * @param flash 指向需要初始化的闪存设备结构体的指针（由用户配置的flash_table数组传入）
+* @return result
  */
 sfud_err sfud_device_init(sfud_flash *flash) {
     sfud_err result = SFUD_SUCCESS;
 
-    /* hardware initialize */
+    // * 第一步：执行硬件层初始化（核心：SPI硬件配置、闪存芯片参数识别）
     result = hardware_init(flash);
-    if (result == SFUD_SUCCESS) {
-        result = software_init(flash);
-    }
-    if (result == SFUD_SUCCESS) {
-        flash->init_ok = true;
-        SFUD_INFO("%s flash device is initialize success.", flash->name);
-    } else {
+    if (SFUD_SUCCESS != result)
+    {
         flash->init_ok = false;
         SFUD_INFO("Error: %s flash device is initialize fail.", flash->name);
+        return result;
     }
 
+    //* 第二步：执行软件层初始化（核心：SFUD库的软件逻辑配置）
+    result = software_init(flash);
+    if (SFUD_SUCCESS != result)
+    {
+        flash->init_ok = false;
+        SFUD_INFO("Error: %s flash device is initialize fail.", flash->name);
+        return result;
+    }
+    flash->init_ok = true;
+    SFUD_INFO("%s flash device is initialize success.", flash->name);
+
     return result;
-
-
-    // sfud_err result = SFUD_SUCCESS;
-    //
-    // /* hardware initialize */
-    // result = hardware_init(flash);
-    // if (SFUD_SUCCESS !=  result)
-    // {
-    //     flash->init_ok = false;
-    //     SFUD_INFO("Error: %s flash device is initialize fail.", flash->name);
-    //     return result;
-    // }
-    // /* software initialize */
-    // result = software_init(flash);
-    // if (SFUD_SUCCESS !=  result)
-    // {
-    //     flash->init_ok = false;
-    //     SFUD_INFO("Error: %s flash device is initialize fail.", flash->name);
-    //     return result;
-    // }
-    // flash->init_ok = true;
-    // SFUD_INFO("%s flash device is initialize success.", flash->name);
-    //
-    // return result;
 }
 
 /**
- * SFUD library initialize.
+ * SFUD库的核心初始化入口函数
+ * 功能：遍历用户配置的所有闪存设备表，依次初始化每个闪存设备
  *
  * @return result
  */
 sfud_err sfud_init(void) {
+    // cur_flash_result：存储当前单个闪存设备的初始化结果
+    // all_flash_result：存储所有闪存设备的整体初始化结果（默认初始化为成功）
     sfud_err cur_flash_result = SFUD_SUCCESS, all_flash_result = SFUD_SUCCESS;
-    size_t i;
+    size_t i;  // 循环索引，用于遍历闪存设备表
 
+    // 打印SFUD库版本信息和开源地址（调试用，方便定位库版本）
     SFUD_DEBUG("Start initialize Serial Flash Universal Driver(SFUD) V%s.", SFUD_SW_VERSION);
     SFUD_DEBUG("You can get the latest version on https://github.com/armink/SFUD .");
-    /* initialize all flash device in flash device table */
-    for (i = 0; i < sizeof(flash_table) / sizeof(sfud_flash); i++) {
-        /* initialize flash device index of flash device information table */
+    //* RTT中文输出乱码
+    // SFUD_DEBUG("开始初始化串行闪存通用驱动(SFUD) V%s。", SFUD_SW_VERSION);
+    // SFUD_DEBUG("你可以在 https://github.com/armink/SFUD 获取最新版本。");
+
+    /* 遍历闪存设备表中的所有设备，逐个进行初始化
+     * sizeof(flash_table)：获取闪存设备表的总字节数
+     * sizeof(sfud_flash)：获取单个闪存设备结构体的字节数
+     * 两者相除：得到设备表中闪存设备的数量（自动适配设备表的增删）
+     */
+    for (i = 0; i < sizeof(flash_table) / sizeof(sfud_flash); i++)
+    {
+        // 给当前闪存设备设置索引值（标识设备在表中的位置，后续可通过索引获取设备）
         flash_table[i].index = i;
+        // 调用单个设备的初始化函数，执行具体的硬件/参数初始化逻辑
         cur_flash_result = sfud_device_init(&flash_table[i]);
 
-        if (cur_flash_result != SFUD_SUCCESS) {
+        // 若当前设备初始化失败，更新整体结果为失败码（保留第一个失败的错误码）
+        // 注意：即使某个设备初始化失败，仍会继续初始化剩余设备
+        if (cur_flash_result != SFUD_SUCCESS)
+        {
             all_flash_result = cur_flash_result;
         }
     }
 
+    // 返回整体初始化结果，上层可根据该结果判断库是否初始化成功
     return all_flash_result;
 }
 
@@ -265,53 +281,63 @@ sfud_err sfud_qspi_fast_read_enable(sfud_flash *flash, uint8_t data_line_width) 
 #endif /* SFUD_USING_QSPI */
 
 /**
- * hardware initialize
+ * 闪存设备硬件层初始化函数
+ * 负责SPI硬件初始化、闪存芯片参数识别、芯片状态配置等核心硬件逻辑
  */
 static sfud_err hardware_init(sfud_flash *flash) {
+    // 外部声明：用户移植层实现的SPI端口初始化函数（硬件相关的移植接口）
     extern sfud_err sfud_spi_port_init(sfud_flash * flash);
 
     sfud_err result = SFUD_SUCCESS;
     size_t i;
 
+    // 断言：确保flash指针非空，调试模式下若为空会直接终止程序（防御性编程）
     SFUD_ASSERT(flash);
 
+    // 初始化SPI端口（GPIO、时钟、SPI外设等，由用户移植层实现）
     result = sfud_spi_port_init(flash);
     if (result != SFUD_SUCCESS) {
         return result;
     }
 
 #ifdef SFUD_USING_QSPI
-    /* set default read instruction */
+    // QSPI模式下设置默认读指令为普通读（0x03）
     flash->read_cmd_format.instruction = SFUD_CMD_READ_DATA;
 #endif /* SFUD_USING_QSPI */
 
-    /* SPI write read function must be initialize */
+    // 断言：SPI核心读写函数必须由用户实现并赋值，否则触发断言（SFUD库的核心硬件接口）
     SFUD_ASSERT(flash->spi.wr);
-    /* if the user don't configure flash chip information then using SFDP parameter or static flash parameter table */
-    if (flash->chip.capacity == 0 || flash->chip.write_mode == 0 || flash->chip.erase_gran == 0
-            || flash->chip.erase_gran_cmd == 0) {
-        /* read JEDEC ID include manufacturer ID, memory type ID and flash capacity ID */
+
+    // 若用户未手动配置闪存芯片的核心参数，则自动通过JEDEC ID + SFDP/静态表识别
+    if (flash->chip.capacity == 0   ||
+        flash->chip.write_mode == 0 ||
+        flash->chip.erase_gran == 0 ||
+        flash->chip.erase_gran_cmd == 0)
+    {
+        // 读取闪存的JEDEC ID（制造商ID/类型ID/容量ID），是后续参数匹配的关键
         result = read_jedec_id(flash);
         if (result != SFUD_SUCCESS) {
             return result;
         }
 
 #ifdef SFUD_USING_SFDP
+        // 外部声明：SFDP参数读取与解析函数
         extern bool sfud_read_sfdp(sfud_flash *flash);
-        /* read SFDP parameters */
+        // 读取并解析SFDP参数（闪存自带的参数区，优先于静态表）
         if (sfud_read_sfdp(flash)) {
-            flash->chip.name = NULL;
+            flash->chip.name = NULL;  // SFDP解析的芯片无预设名称
             flash->chip.capacity = flash->sfdp.capacity;
-            /* only 1 byte or 256 bytes write mode for SFDP */
+            // SFDP的写入粒度仅支持1字节或256字节，转换为SFUD的写入模式
             if (flash->sfdp.write_gran == 1) {
                 flash->chip.write_mode = SFUD_WM_BYTE;
             } else {
                 flash->chip.write_mode = SFUD_WM_PAGE_256B;
             }
-            /* find the the smallest erase sector size for eraser. then will use this size for erase granularity */
+            // 初始化擦除粒度为第一种类型，后续遍历选最小的（优化擦除效率）
             flash->chip.erase_gran = flash->sfdp.eraser[0].size;
             flash->chip.erase_gran_cmd = flash->sfdp.eraser[0].cmd;
             for (i = 1; i < SFUD_SFDP_ERASE_TYPE_MAX_NUM; i++) {
+                // 跳过无效的擦除类型，选择最小的擦除粒度
                 if (flash->sfdp.eraser[i].size != 0 && flash->chip.erase_gran > flash->sfdp.eraser[i].size) {
                     flash->chip.erase_gran = flash->sfdp.eraser[i].size;
                     flash->chip.erase_gran_cmd = flash->sfdp.eraser[i].cmd;
@@ -321,17 +347,19 @@ static sfud_err hardware_init(sfud_flash *flash) {
 #endif
 
 #ifdef SFUD_USING_FLASH_INFO_TABLE
-            /* read SFDP parameters failed then using SFUD library provided static parameter */
+            // SFDP解析失败时，遍历静态参数表匹配JEDEC ID（仅匹配ID，不匹配名称）
             for (i = 0; i < sizeof(flash_chip_table) / sizeof(sfud_flash_chip); i++) {
+                // 匹配制造商ID、类型ID、容量ID（闪存的唯一标识）
                 if ((flash_chip_table[i].mf_id == flash->chip.mf_id)
                         && (flash_chip_table[i].type_id == flash->chip.type_id)
                         && (flash_chip_table[i].capacity_id == flash->chip.capacity_id)) {
+                    // 匹配成功后，赋值静态表中的芯片参数
                     flash->chip.name = flash_chip_table[i].name;
                     flash->chip.capacity = flash_chip_table[i].capacity;
                     flash->chip.write_mode = flash_chip_table[i].write_mode;
                     flash->chip.erase_gran = flash_chip_table[i].erase_gran;
                     flash->chip.erase_gran_cmd = flash_chip_table[i].erase_gran_cmd;
-                    break;
+                    break;  // 匹配成功后立即退出循环，提升效率
                 }
             }
 #endif
@@ -342,20 +370,21 @@ static sfud_err hardware_init(sfud_flash *flash) {
 
     }
 
+    // 校验芯片核心参数是否有效（必须配置容量、写入模式、擦除粒度、擦除命令）
     if (flash->chip.capacity == 0 || flash->chip.write_mode == 0 || flash->chip.erase_gran == 0
             || flash->chip.erase_gran_cmd == 0) {
         SFUD_INFO("Warning: This flash device is not found or not support.");
         return SFUD_ERR_NOT_FOUND;
     } else {
         const char *flash_mf_name = NULL;
-        /* find the manufacturer information */
+        // 遍历制造商表，根据mf_id匹配制造商名称（仅用于日志输出）
         for (i = 0; i < sizeof(mf_table) / sizeof(sfud_mf); i++) {
             if (mf_table[i].id == flash->chip.mf_id) {
                 flash_mf_name = mf_table[i].name;
                 break;
             }
         }
-        /* print manufacturer and flash chip name */
+        // 输出闪存制造商、名称和容量（不同场景的日志适配）
         if (flash_mf_name && flash->chip.name) {
             SFUD_INFO("Find a %s %s flash chip. Size is %ld bytes.", flash_mf_name, flash->chip.name,
                     flash->chip.capacity);
@@ -366,14 +395,13 @@ static sfud_err hardware_init(sfud_flash *flash) {
         }
     }
 
-    /* reset flash device */
+    // 复位闪存芯片至初始状态，消除之前的操作影响
     result = reset(flash);
     if (result != SFUD_SUCCESS) {
         return result;
     }
 
-    /* I found when the flash write mode is supported AAI mode. The flash all blocks is protected,
-     * so need change the flash status to unprotected before write and erase operate. */
+    // AAI模式的闪存默认全块写保护，需写入状态寄存器解除保护才能进行读写擦除
     if (flash->chip.write_mode & SFUD_WM_AAI) {
         result = sfud_write_status(flash, true, 0x00);
         if (result != SFUD_SUCCESS) {
@@ -381,7 +409,7 @@ static sfud_err hardware_init(sfud_flash *flash) {
         }
     }
 
-    /* if the flash is large than 16MB (256Mb) then enter in 4-Byte addressing mode */
+    // 1L << 24 对应16MB（256Mb），超过则启用4字节地址模式（大容量闪存必备）
     if (flash->chip.capacity > (1L << 24)) {
         result = set_4_byte_address_mode(flash, true);
     } else {
@@ -869,22 +897,34 @@ static sfud_err reset(const sfud_flash *flash) {
     return result;
 }
 
+/**
+ * 读取闪存芯片的JEDEC ID（制造商ID/类型ID/容量ID）
+ * 通过SPI发送标准指令0x9F获取3字节ID数据，是闪存参数识别的核心前提
+ */
 static sfud_err read_jedec_id(sfud_flash *flash) {
     sfud_err result = SFUD_SUCCESS;
+    // 取SPI结构体指针，简化后续代码访问（避免重复写flash->spi，代码优化点）
     const sfud_spi *spi = &flash->spi;
+    // cmd_data：存储JEDEC ID读取指令（仅1字节）；recv_data：存储返回的3字节ID数据（协议固定长度）
     uint8_t cmd_data[1], recv_data[3];
 
+    // 断言：确保flash指针非空，调试模式下空指针会直接终止程序（防御性编程）
     SFUD_ASSERT(flash);
 
+    // 加载JEDEC ID读取指令（0x9F，所有串行闪存的标准指令，协议固定值）
     cmd_data[0] = SFUD_CMD_JEDEC_ID;
+    // 调用SPI读写函数：发送指令字节，同时接收3字节ID数据（spi->wr是用户移植层实现的核心接口）
     result = spi->wr(spi, cmd_data, sizeof(cmd_data), recv_data, sizeof(recv_data));
     if (result == SFUD_SUCCESS) {
+        // 协议固定映射：接收数据的3字节依次对应制造商ID、类型ID、容量ID
         flash->chip.mf_id = recv_data[0];
         flash->chip.type_id = recv_data[1];
         flash->chip.capacity_id = recv_data[2];
+        // 调试日志：输出读取到的ID（方便开发阶段定位闪存型号问题），保持英文避免输出失败
         SFUD_DEBUG("The flash device manufacturer ID is 0x%02X, memory type ID is 0x%02X, capacity ID is 0x%02X.",
                 flash->chip.mf_id, flash->chip.type_id, flash->chip.capacity_id);
     } else {
+        // 日志保持英文，避免中文输出失败
         SFUD_INFO("Error: Read flash device JEDEC ID error.");
     }
 

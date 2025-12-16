@@ -33,16 +33,16 @@
 #define SFUD_DEBUG_MODE
 //* 是否使用SFDP协议解析
 #define SFUD_USING_SFDP
-//* 是否开启写入时自动擦除
-#define SFUD_USING_FLASH_INFO_TABLE
+//* 是否使用该库自带的Flash参数
+// #define SFUD_USING_FLASH_INFO_TABLE
 
 enum {
-    SFUD_XXXX_DEVICE_INDEX = 0,
+    SFUD_W25Q16DV_DEVICE_INDEX = 0,
 };
 
 #define SFUD_FLASH_DEVICE_TABLE                                                \
 {                                                                              \
-    [SFUD_XXXX_DEVICE_INDEX] = {.name = "XXXX", .spi.name = "SPIX"},           \
+    [SFUD_W25Q16DV_DEVICE_INDEX] = {.name = "W25Q16DV", .spi.name = "SPI1"},           \
 }
 
 //* 是否使用QSPI协议

@@ -25,13 +25,39 @@
  * Function: Portable interface for each platform.
  * Created on: 2016-04-23
  */
-
+//******************************** Includes *********************************//
 #include <sfud.h>
 #include <stdarg.h>
 
-static char log_buf[256];
-
+#include "stm32f4xx_hal.h"
+//******************************** Includes *********************************//
+//---------------------------------------------------------------------------//
+//---------------------------------------------------------------------------//
+//******************************** Defines **********************************//
+//******************************** Defines **********************************//
+//---------------------------------------------------------------------------//
+//******************************** Macros ***********************************//
+//******************************** Macros ***********************************//
+//---------------------------------------------------------------------------//
+//******************************** Typedefs *********************************//
+//******************************** Typedefs *********************************//
+//---------------------------------------------------------------------------//
+//******************************** 函数声明   *********************************//
 void sfud_log_debug(const char *file, const long line, const char *format, ...);
+void sfud_log_info(const char *format, ...);
+__STATIC_INLINE void delay_us_myown(void);
+//******************************** 函数声明   *********************************//
+//---------------------------------------------------------------------------//
+//******************************** Variables ********************************//
+static char log_buf[256];
+//******************************** Variables ********************************//
+//---------------------------------------------------------------------------//
+//******************************** Functions ********************************//
+
+__STATIC_INLINE void delay_us_myown(void)
+{
+
+}
 
 /**
  * SPI write data then read data
@@ -39,11 +65,7 @@ void sfud_log_debug(const char *file, const long line, const char *format, ...);
 static sfud_err spi_write_read(const sfud_spi *spi, const uint8_t *write_buf, size_t write_size, uint8_t *read_buf,
         size_t read_size) {
     sfud_err result = SFUD_SUCCESS;
-    uint8_t send_data, read_data;
 
-    /**
-     * add your spi write and read code
-     */
 
     return result;
 }
@@ -66,21 +88,20 @@ static sfud_err qspi_read(const struct __sfud_spi *spi, uint32_t addr, sfud_qspi
 
 sfud_err sfud_spi_port_init(sfud_flash *flash) {
     sfud_err result = SFUD_SUCCESS;
+    sfud_spi *spi = &flash->spi;
 
-    /**
-     * add your port spi bus and device object initialize code like this:
-     * 1. rcc initialize
-     * 2. gpio initialize
-     * 3. spi device initialize
-     * 4. flash->spi and flash->retry item initialize
-     *    flash->spi.wr = spi_write_read; //Required
-     *    flash->spi.qspi_read = qspi_read; //Required when QSPI mode enable
-     *    flash->spi.lock = spi_lock;
-     *    flash->spi.unlock = spi_unlock;
-     *    flash->spi.user_data = &spix;
-     *    flash->retry.delay = null;
-     *    flash->retry.times = 10000; //Required
-     */
+
+    // 3. 配置SPI读写函数（通用赋值）
+    spi->wr = spi_write_read;
+
+    // 4. 配置重试参数（按SFUD README要求，必选）
+    flash->retry.delay = delay_us_myown;
+    /* adout 60 seconds timeout */
+    flash->retry.times = 60 * 10000;
+
+    // 5. 配置SPI锁（可选：RTOS场景可实现，裸机设为NULL）
+    spi->lock = NULL;
+    spi->unlock =  NULL;
 
     return result;
 }

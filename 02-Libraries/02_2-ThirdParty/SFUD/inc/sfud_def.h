@@ -36,6 +36,7 @@
 #include <sfud_cfg.h>
 #include "sfud_flash_def.h"
 
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -52,6 +53,8 @@ extern "C" {
 #ifndef SFUD_INFO
 #define SFUD_INFO(...)  sfud_log_info(__VA_ARGS__)
 #endif
+
+
 
 /* assert for developer. */
 #ifdef SFUD_DEBUG_MODE
